@@ -1,16 +1,11 @@
 package com.example.ui.screens
 
+import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color as AndroidColor
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -35,15 +29,22 @@ import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,10 +54,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -64,9 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -75,41 +72,51 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
+import com.example.model.FoundationTracks
 import com.example.model.FoundationalSubjects
-import com.example.model.LessonEntity
+import com.example.model.LessonContentType
+import com.example.security.UrlSecurityValidator
+import com.example.ui.LessonItem
 import com.example.ui.components.ConfirmDeleteLessonDialog
 import com.example.ui.components.FriendlyEmptyState
 import com.example.ui.components.LessonCountPill
-import com.example.ui.components.formatFileSize
 import com.example.ui.components.lessonTypeLabel
 import com.example.ui.theme.CompletedContainer
 import com.example.ui.theme.CompletedGreen
+import com.example.ui.theme.YouTubeContainer
+import com.example.ui.theme.YouTubeRed
 import java.io.File
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LessonViewerScreen(
-  lesson: LessonEntity?,
+  item: LessonItem?,
+  isAdmin: Boolean,
+  isDownloaded: Boolean = false,
+  isDownloading: Boolean = false,
+  downloadProgress: Int? = null,
+  localFile: File? = null,
+  downloadErrorMessage: String? = null,
+  onDismissDownloadError: () -> Unit = {},
+  onDownloadClick: () -> Unit = {},
+  onRemoveDownloadClick: () -> Unit = {},
+  createOpenFileIntent: (File, LessonContentType) -> Intent? = { _, _ -> null },
   onBackClick: () -> Unit,
-  onToggleCompleted: (LessonEntity) -> Unit,
-  onDeleteLesson: (LessonEntity) -> Unit,
-  onReadTextFile: suspend (String) -> String,
-  onGetShareableUri: (String) -> Uri?,
+  onToggleCompleted: (LessonItem) -> Unit,
+  onDeleteLesson: (String) -> Unit,
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
   val coroutineScope = rememberCoroutineScope()
   val context = LocalContext.current
   var showDeleteDialog by remember { mutableStateOf(false) }
 
-  if (lesson != null && showDeleteDialog) {
+  if (item != null && isAdmin && showDeleteDialog) {
     ConfirmDeleteLessonDialog(
-      lessonTitle = lesson.title,
+      lessonTitle = item.lesson.title,
       onConfirm = {
         showDeleteDialog = false
-        onDeleteLesson(lesson)
+        onDeleteLesson(item.lesson.id)
         onBackClick()
       },
       onDismiss = { showDeleteDialog = false },
@@ -122,7 +129,8 @@ fun LessonViewerScreen(
     topBar = {
       TopAppBar(
         title = {
-          val subjectName = lesson?.let { FoundationalSubjects.byId(it.subjectId).name } ?: "Lesson"
+          val subjectName =
+            item?.let { FoundationalSubjects.byId(it.lesson.subjectId).name } ?: "Lesson"
           Text(text = subjectName, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         navigationIcon = {
@@ -137,36 +145,38 @@ fun LessonViewerScreen(
           }
         },
         actions = {
-          if (lesson != null) {
+          if (item != null) {
             FilledTonalButton(
-              onClick = { onToggleCompleted(lesson) },
+              onClick = { onToggleCompleted(item) },
               modifier = Modifier.testTag("viewer_toggle_completed_button"),
             ) {
               Icon(
                 imageVector =
-                  if (lesson.isCompleted) Icons.Rounded.CheckCircle
+                  if (item.isCompleted) Icons.Rounded.CheckCircle
                   else Icons.Rounded.RadioButtonUnchecked,
                 contentDescription = null,
                 tint =
-                  if (lesson.isCompleted) CompletedGreen else MaterialTheme.colorScheme.primary,
+                  if (item.isCompleted) CompletedGreen else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
                 text =
-                  if (lesson.isCompleted) stringResource(R.string.completed_label)
+                  if (item.isCompleted) stringResource(R.string.completed_label)
                   else stringResource(R.string.mark_completed)
               )
             }
-            IconButton(
-              onClick = { showDeleteDialog = true },
-              modifier = Modifier.testTag("viewer_delete_button"),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
-                contentDescription = "Delete lesson",
-                tint = MaterialTheme.colorScheme.error,
-              )
+            if (isAdmin) {
+              IconButton(
+                onClick = { showDeleteDialog = true },
+                modifier = Modifier.testTag("viewer_delete_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.DeleteOutline,
+                  contentDescription = "Delete lesson",
+                  tint = MaterialTheme.colorScheme.error,
+                )
+              }
             }
           }
         },
@@ -177,7 +187,7 @@ fun LessonViewerScreen(
       )
     },
   ) { innerPadding ->
-    if (lesson == null) {
+    if (item == null) {
       Box(
         modifier = Modifier.fillMaxSize().padding(innerPadding),
         contentAlignment = Alignment.Center,
@@ -187,24 +197,14 @@ fun LessonViewerScreen(
       return@Scaffold
     }
 
+    val lesson = item.lesson
+    val track = FoundationTracks.byId(lesson.trackId)
     val subject = FoundationalSubjects.byId(lesson.subjectId)
-
-    val pdfPages by
-      produceState<PdfLoadState>(
-        initialValue = if (lesson.isPdf && lesson.hasAttachment) PdfLoadState.Loading else PdfLoadState.None,
-        key1 = lesson.localFilePath,
-      ) {
-        if (lesson.isPdf && lesson.hasAttachment) {
-          value = loadPdfPages(lesson.localFilePath)
-        }
-      }
-
-    var textContent by remember(lesson.localFilePath) { mutableStateOf<String?>(null) }
-    LaunchedEffect(lesson.localFilePath) {
-      if (lesson.isText && lesson.hasAttachment) {
-        textContent = runCatching { onReadTextFile(lesson.localFilePath) }.getOrNull()
-      }
-    }
+    val hasLocalVideo =
+      localFile != null &&
+        localFile.exists() &&
+        (localFile.extension.equals("mp4", ignoreCase = true) ||
+          localFile.extension.equals("webm", ignoreCase = true))
 
     Box(
       modifier = Modifier.fillMaxSize().padding(innerPadding),
@@ -226,7 +226,6 @@ fun LessonViewerScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                val track = com.example.model.FoundationTracks.byId(lesson.trackId)
                 LessonCountPill(
                   text = track.title,
                   containerColor = track.containerColor,
@@ -238,7 +237,7 @@ fun LessonViewerScreen(
                   contentColor = subject.accentColor,
                 )
                 LessonCountPill(text = lessonTypeLabel(lesson))
-                if (lesson.isCompleted) {
+                if (item.isCompleted) {
                   LessonCountPill(
                     text = stringResource(R.string.completed_label),
                     containerColor = CompletedContainer,
@@ -265,131 +264,121 @@ fun LessonViewerScreen(
         }
 
         when {
-          !lesson.hasAttachment -> {
+          hasLocalVideo || lesson.isDirectVideoStream -> {
             item {
-              FriendlyEmptyState(
-                icon = Icons.AutoMirrored.Rounded.Article,
-                title = lesson.title,
-                subtitle =
-                  lesson.description.ifBlank { stringResource(R.string.no_attachment_message) },
-              )
-            }
-          }
-
-          lesson.isVideo -> {
-            item { LocalVideoPlayerCard(filePath = lesson.localFilePath, fileName = lesson.fileName) }
-          }
-
-          lesson.isPdf -> {
-            when (val state = pdfPages) {
-              PdfLoadState.Loading -> {
-                item {
-                  Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                  ) {
-                    Row(
-                      modifier = Modifier.fillMaxWidth().padding(24.dp),
-                      horizontalArrangement = Arrangement.Center,
-                      verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                      CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                      Spacer(modifier = Modifier.width(12.dp))
-                      Text(text = "Loading PDF pages...")
-                    }
-                  }
-                }
-              }
-              is PdfLoadState.Error -> {
-                item {
-                  ExternalFileFallbackCard(
-                    fileName = lesson.fileName,
-                    sizeBytes = lesson.fileSizeBytes,
-                    onOpenExternal = {
-                      openExternalFile(
-                        context = context,
-                        filePath = lesson.localFilePath,
-                        mimeType = lesson.fileMimeType,
-                        getUri = onGetShareableUri,
-                        onError = { msg -> coroutineScope.launch { snackbarHostState.showSnackbar(msg) } },
-                      )
-                    },
-                  )
-                }
-              }
-              is PdfLoadState.Success -> {
-                itemsIndexed(state.pages) { index, bitmap ->
-                  Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = Color.White,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    tonalElevation = 1.dp,
-                  ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                      Text(
-                        text = "Page ${index + 1} of ${state.pages.size}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF475569),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                      )
-                      Image(
-                        bitmap = bitmap,
-                        contentDescription = "PDF page ${index + 1}",
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier.fillMaxWidth(),
-                      )
-                    }
-                  }
-                }
-              }
-              PdfLoadState.None -> Unit
-            }
-          }
-
-          lesson.isText -> {
-            item {
-              Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-              ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
-                  if (lesson.fileName.isNotBlank()) {
-                    Text(
-                      text = lesson.fileName,
-                      style = MaterialTheme.typography.labelLarge,
-                      color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                  }
-                  Text(
-                    text = textContent ?: "Loading notes...",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
-                }
-              }
-            }
-          }
-
-          else -> {
-            item {
-              ExternalFileFallbackCard(
-                fileName = lesson.fileName,
-                sizeBytes = lesson.fileSizeBytes,
+              StreamVideoPlayerCard(
+                videoUri =
+                  if (hasLocalVideo) Uri.fromFile(localFile)
+                  else UrlSecurityValidator.parseSafeHttpsUri(lesson.resourceUrl),
+                isPlayingOffline = hasLocalVideo,
                 onOpenExternal = {
-                  openExternalFile(
+                  openSafeWebUrl(
                     context = context,
-                    filePath = lesson.localFilePath,
-                    mimeType = lesson.fileMimeType,
-                    getUri = onGetShareableUri,
+                    url = lesson.resourceUrl,
                     onError = { msg -> coroutineScope.launch { snackbarHostState.showSnackbar(msg) } },
                   )
                 },
               )
             }
           }
+
+          lesson.hasResourceUrl -> {
+            item {
+              val (icon, ctaLabel, subtitle) =
+                when (lesson.typeEnum) {
+                  LessonContentType.VIDEO ->
+                    Triple(
+                      Icons.Rounded.PlayCircleFilled,
+                      stringResource(R.string.open_video_cta),
+                      "Tap below to watch this video lesson.",
+                    )
+                  LessonContentType.PDF ->
+                    Triple(
+                      Icons.Rounded.PictureAsPdf,
+                      stringResource(R.string.open_pdf_cta),
+                      "Tap below to view the study PDF.",
+                    )
+                  else ->
+                    Triple(
+                      Icons.Rounded.Link,
+                      stringResource(R.string.open_link_cta),
+                      "Tap below to open the study material.",
+                    )
+                }
+
+              ResourceLinkCard(
+                icon = icon,
+                title = lesson.title,
+                subtitle = subtitle,
+                url = lesson.resourceUrl,
+                buttonLabel = ctaLabel,
+                onOpen = {
+                  openSafeWebUrl(
+                    context = context,
+                    url = lesson.resourceUrl,
+                    onError = { msg -> coroutineScope.launch { snackbarHostState.showSnackbar(msg) } },
+                  )
+                },
+              )
+            }
+          }
+
+          else -> {
+            item {
+              FriendlyEmptyState(
+                icon = Icons.AutoMirrored.Rounded.Article,
+                title = lesson.title,
+                subtitle = stringResource(R.string.no_attachment_message),
+              )
+            }
+          }
+        }
+
+        item {
+          LessonQuickActionIconsCard(
+            hasDownloadableUrl = lesson.hasResourceUrl,
+            isYouTubeLesson = lesson.isYouTubeUrl,
+            isDownloaded = isDownloaded,
+            isDownloading = isDownloading,
+            downloadProgress = downloadProgress,
+            hasLocalVideo = hasLocalVideo,
+            errorMessage = downloadErrorMessage,
+            onDownloadOrPlayOfflineClick = {
+              onDismissDownloadError()
+              if (!isDownloaded) {
+                onDownloadClick()
+              } else if (hasLocalVideo) {
+                coroutineScope.launch {
+                  snackbarHostState.showSnackbar("Playing your downloaded offline copy above.")
+                }
+              } else {
+                val file = localFile ?: return@LessonQuickActionIconsCard
+                val intent = createOpenFileIntent(file, lesson.typeEnum)
+                if (intent == null) {
+                  coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Unable to prepare downloaded file.")
+                  }
+                } else {
+                  runCatching { context.startActivity(intent) }
+                    .onFailure {
+                      coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                          "No app installed to open this downloaded file."
+                        )
+                      }
+                    }
+                }
+              }
+            },
+            onWatchOnYouTubeClick = {
+              openSafeWebUrl(
+                context = context,
+                url = lesson.youTubeWatchUrl(),
+                onError = { msg -> coroutineScope.launch { snackbarHostState.showSnackbar(msg) } },
+              )
+            },
+            onRemoveDownloadClick = onRemoveDownloadClick,
+          )
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
@@ -399,10 +388,176 @@ fun LessonViewerScreen(
 }
 
 @Composable
-private fun LocalVideoPlayerCard(filePath: String, fileName: String) {
+private fun LessonQuickActionIconsCard(
+  hasDownloadableUrl: Boolean,
+  isYouTubeLesson: Boolean,
+  isDownloaded: Boolean,
+  isDownloading: Boolean,
+  downloadProgress: Int?,
+  hasLocalVideo: Boolean,
+  errorMessage: String?,
+  onDownloadOrPlayOfflineClick: () -> Unit,
+  onWatchOnYouTubeClick: () -> Unit,
+  onRemoveDownloadClick: () -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      if (hasDownloadableUrl) {
+        Surface(
+          onClick = { if (!isDownloading) onDownloadOrPlayOfflineClick() },
+          modifier =
+            Modifier.weight(1f)
+              .testTag(if (isDownloaded) "play_offline_button" else "download_lesson_button"),
+          shape = MaterialTheme.shapes.medium,
+          color = MaterialTheme.colorScheme.surface,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+          tonalElevation = 1.dp,
+        ) {
+          Column(modifier = Modifier.padding(16.dp)) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier =
+                Modifier.size(48.dp)
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(
+                    if (isDownloaded) CompletedContainer
+                    else MaterialTheme.colorScheme.primaryContainer
+                  ),
+            ) {
+              Icon(
+                imageVector =
+                  if (isDownloaded) Icons.Rounded.OfflinePin
+                  else Icons.Rounded.DownloadForOffline,
+                contentDescription = stringResource(R.string.quick_download_play_title),
+                tint = if (isDownloaded) CompletedGreen else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+              )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+              text =
+                if (isDownloaded) stringResource(R.string.quick_download_play_ready)
+                else stringResource(R.string.quick_download_play_title),
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text =
+                when {
+                  isDownloading && downloadProgress != null ->
+                    "${stringResource(R.string.downloading_label)} $downloadProgress%"
+                  isDownloading -> stringResource(R.string.downloading_label)
+                  isDownloaded && hasLocalVideo -> "Saved • Playing offline"
+                  isDownloaded -> "Saved • Tap to open offline"
+                  else -> "Save for offline viewing"
+                },
+              style = MaterialTheme.typography.bodyMedium,
+              color =
+                if (isDownloaded) CompletedGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+      }
+
+      Surface(
+        onClick = onWatchOnYouTubeClick,
+        modifier = Modifier.weight(1f).testTag("watch_youtube_button"),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        tonalElevation = 1.dp,
+      ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+              Modifier.size(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(YouTubeContainer),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.SmartDisplay,
+              contentDescription = stringResource(R.string.quick_youtube_title),
+              tint = YouTubeRed,
+              modifier = Modifier.size(26.dp),
+            )
+          }
+          Spacer(modifier = Modifier.height(12.dp))
+          Text(
+            text = stringResource(R.string.quick_youtube_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            text =
+              if (isYouTubeLesson) stringResource(R.string.quick_youtube_subtitle)
+              else stringResource(R.string.quick_youtube_search_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+    }
+
+    if (isDownloading) {
+      if (downloadProgress != null) {
+        LinearProgressIndicator(
+          progress = { downloadProgress / 100f },
+          modifier = Modifier.fillMaxWidth(),
+        )
+      } else {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      }
+    }
+
+    if (!errorMessage.isNullOrBlank()) {
+      Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Text(
+          text = errorMessage,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onErrorContainer,
+          modifier = Modifier.padding(12.dp),
+        )
+      }
+    }
+
+    if (isDownloaded) {
+      OutlinedButton(
+        onClick = onRemoveDownloadClick,
+        modifier = Modifier.fillMaxWidth().testTag("remove_download_button"),
+      ) {
+        Text(text = stringResource(R.string.remove_download_cta))
+      }
+    }
+  }
+}
+
+@Composable
+private fun StreamVideoPlayerCard(
+  videoUri: Uri?,
+  isPlayingOffline: Boolean,
+  onOpenExternal: () -> Unit,
+) {
   var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
 
-  DisposableEffect(filePath) {
+  DisposableEffect(videoUri) {
     onDispose { videoViewRef?.stopPlayback() }
   }
 
@@ -412,6 +567,18 @@ private fun LocalVideoPlayerCard(filePath: String, fileName: String) {
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
   ) {
     Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+      if (isPlayingOffline) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.padding(bottom = 8.dp),
+        ) {
+          LessonCountPill(
+            text = "Playing Offline Copy",
+            containerColor = CompletedContainer,
+            contentColor = CompletedGreen,
+          )
+        }
+      }
       Box(
         modifier =
           Modifier.fillMaxWidth()
@@ -423,40 +590,56 @@ private fun LocalVideoPlayerCard(filePath: String, fileName: String) {
         AndroidView(
           factory = { ctx ->
             VideoView(ctx).apply {
-              val controller = MediaController(ctx)
-              controller.setAnchorView(this)
-              setMediaController(controller)
-              setVideoPath(filePath)
-              setOnPreparedListener { mediaPlayer ->
-                mediaPlayer.isLooping = false
-                start()
+              if (videoUri != null) {
+                val controller = MediaController(ctx)
+                controller.setAnchorView(this)
+                setMediaController(controller)
+                setVideoURI(videoUri)
+                setOnPreparedListener { mediaPlayer ->
+                  mediaPlayer.isLooping = false
+                  start()
+                }
               }
               videoViewRef = this
+            }
+          },
+          update = { view ->
+            if (videoUri != null && view.tag != videoUri.toString()) {
+              view.tag = videoUri.toString()
+              view.setVideoURI(videoUri)
+              view.start()
             }
           },
           modifier = Modifier.fillMaxSize(),
         )
       }
-      if (fileName.isNotBlank()) {
+      if (!isPlayingOffline) {
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
-          text = fileName,
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        OutlinedButton(
+          onClick = onOpenExternal,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(text = stringResource(R.string.open_video_cta))
+        }
       }
     }
   }
 }
 
 @Composable
-private fun ExternalFileFallbackCard(
-  fileName: String,
-  sizeBytes: Long,
-  onOpenExternal: () -> Unit,
+private fun ResourceLinkCard(
+  icon: ImageVector,
+  title: String,
+  subtitle: String,
+  url: String,
+  buttonLabel: String,
+  onOpen: () -> Unit,
 ) {
   Surface(
     shape = MaterialTheme.shapes.medium,
@@ -464,103 +647,64 @@ private fun ExternalFileFallbackCard(
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(20.dp),
+      modifier = Modifier.fillMaxWidth().padding(22.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Icon(
-        imageVector = Icons.Rounded.Description,
+        imageVector = icon,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(44.dp),
       )
       Spacer(modifier = Modifier.height(12.dp))
       Text(
-        text = fileName.ifBlank { "Study Document" },
+        text = title,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
-      val sizeText = formatFileSize(sizeBytes)
-      if (sizeText.isNotBlank()) {
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-          text = sizeText,
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      Spacer(modifier = Modifier.height(4.dp))
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(modifier = Modifier.height(6.dp))
+      Text(
+        text = url,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
       Spacer(modifier = Modifier.height(16.dp))
-      Button(onClick = onOpenExternal, modifier = Modifier.testTag("open_external_button")) {
+      Button(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth().testTag("open_resource_button"),
+      ) {
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
           contentDescription = null,
           modifier = Modifier.size(18.dp),
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text = stringResource(R.string.open_external_app),
-          fontWeight = FontWeight.SemiBold,
-        )
+        Text(text = buttonLabel, fontWeight = FontWeight.SemiBold)
       }
     }
   }
 }
 
-private sealed interface PdfLoadState {
-  data object None : PdfLoadState
-
-  data object Loading : PdfLoadState
-
-  data class Success(val pages: List<ImageBitmap>) : PdfLoadState
-
-  data object Error : PdfLoadState
-}
-
-private suspend fun loadPdfPages(path: String): PdfLoadState =
-  withContext(Dispatchers.IO) {
-    runCatching {
-        val file = File(path)
-        if (!file.exists()) return@runCatching PdfLoadState.Error
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-          PdfRenderer(pfd).use { renderer ->
-            val count = renderer.pageCount.coerceAtMost(30)
-            val pages =
-              (0 until count).map { idx ->
-                renderer.openPage(idx).use { page ->
-                  val maxWidth = 1080
-                  val scale = maxWidth.toFloat() / page.width.coerceAtLeast(1)
-                  val targetW = maxWidth
-                  val targetH = (page.height * scale).toInt().coerceAtLeast(1)
-                  val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-                  val canvas = Canvas(bitmap)
-                  canvas.drawColor(AndroidColor.WHITE)
-                  page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                  bitmap.asImageBitmap()
-                }
-              }
-            PdfLoadState.Success(pages)
-          }
-        }
-      }
-      .getOrElse { PdfLoadState.Error }
-  }
-
-private fun openExternalFile(
-  context: android.content.Context,
-  filePath: String,
-  mimeType: String,
-  getUri: (String) -> Uri?,
+private fun openSafeWebUrl(
+  context: Context,
+  url: String,
   onError: (String) -> Unit,
 ) {
-  val uri = getUri(filePath)
-  if (uri == null) {
-    onError("File could not be found on this device.")
+  val safeUri = UrlSecurityValidator.parseSafeHttpsUri(url)
+  if (safeUri == null) {
+    onError("Blocked unsafe link. Only verified public https:// links are allowed.")
     return
   }
   val intent =
-    Intent(Intent.ACTION_VIEW).apply {
-      setDataAndType(uri, mimeType.ifBlank { "*/*" })
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
+    Intent(Intent.ACTION_VIEW, safeUri).apply { addCategory(Intent.CATEGORY_BROWSABLE) }
   runCatching { context.startActivity(intent) }
-    .onFailure { onError("No compatible app is installed to open this file type.") }
+    .onFailure { onError("No compatible browser or app found to open this link.") }
 }

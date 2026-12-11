@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <files-path name="lesson_files" path="lessons/" />
+    <files-path
+        name="offline_lessons"
+        path="offline_lessons/" />
 </paths>

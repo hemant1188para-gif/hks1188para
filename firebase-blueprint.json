@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "Lesson": {
+      "title": "Lesson",
+      "description": "A published learning lesson authored by the admin for a specific Foundation track and subject.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "enum": ["basic", "ncert_11_12", "advanced"],
+          "description": "Foundation track identifier."
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": ["science", "economics", "polity", "history", "geography", "english"],
+          "description": "Subject identifier."
+        },
+        "title": {
+          "type": "string",
+          "description": "Lesson title (1-160 characters)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary or study notes for students (0-4000 characters)."
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["video", "pdf", "link", "note"],
+          "description": "Lesson media/content type."
+        },
+        "resourceUrl": {
+          "type": "string",
+          "description": "HTTPS URL for video, PDF, or external study material (empty for text-only notes)."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the lesson is published to students."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "UID of the admin who published this lesson."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "trackId",
+        "subjectId",
+        "title",
+        "description",
+        "contentType",
+        "resourceUrl",
+        "published",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Per-student completion state for a lesson.",
+      "type": "object",
+      "properties": {
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the student marked the lesson as completed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["completed", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Optional secondary admin grant document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Published lessons created and managed exclusively by admins; readable by signed-in students."
+    },
+    "/users/{userId}/progress/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Private per-student completion status for each lesson."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Read-only admin role marker collection."
+    }
+  }
+}

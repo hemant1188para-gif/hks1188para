@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material3.AlertDialog
@@ -39,37 +39,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.model.LessonEntity
+import com.example.model.Lesson
+import com.example.model.LessonContentType
 import com.example.ui.theme.CompletedContainer
 import com.example.ui.theme.CompletedGreen
 import com.example.ui.theme.DangerRed
-import java.util.Locale
 
-fun lessonTypeIcon(lesson: LessonEntity): ImageVector =
-  when {
-    lesson.isVideo -> Icons.Rounded.PlayCircleFilled
-    lesson.isPdf -> Icons.Rounded.PictureAsPdf
-    lesson.isText -> Icons.AutoMirrored.Rounded.Article
-    lesson.hasAttachment -> Icons.Rounded.Description
-    else -> Icons.AutoMirrored.Rounded.Article
+fun lessonTypeIcon(lesson: Lesson): ImageVector =
+  when (lesson.typeEnum) {
+    LessonContentType.VIDEO -> Icons.Rounded.PlayCircleFilled
+    LessonContentType.PDF -> Icons.Rounded.PictureAsPdf
+    LessonContentType.LINK -> Icons.Rounded.Link
+    LessonContentType.NOTE -> Icons.AutoMirrored.Rounded.Article
   }
 
-fun lessonTypeLabel(lesson: LessonEntity): String =
-  when {
-    lesson.isVideo -> "Video"
-    lesson.isPdf -> "PDF"
-    lesson.isText -> "Notes"
-    lesson.hasAttachment -> "File"
-    else -> "Note"
-  }
-
-fun formatFileSize(bytes: Long): String {
-  if (bytes <= 0L) return ""
-  val kb = bytes / 1024.0
-  if (kb < 1024.0) return String.format(Locale.US, "%.0f KB", kb.coerceAtLeast(1.0))
-  val mb = kb / 1024.0
-  return String.format(Locale.US, "%.1f MB", mb)
-}
+fun lessonTypeLabel(lesson: Lesson): String = lesson.typeEnum.label
 
 @Composable
 fun LessonCountPill(
@@ -187,9 +171,7 @@ fun ConfirmDeleteLessonDialog(
     onDismissRequest = onDismiss,
     title = { Text(text = stringResource(R.string.delete_lesson_title)) },
     text = {
-      Text(
-        text = "\"$lessonTitle\" — ${stringResource(R.string.delete_lesson_message)}"
-      )
+      Text(text = "\"$lessonTitle\" — ${stringResource(R.string.delete_lesson_message)}")
     },
     confirmButton = {
       Button(
@@ -200,9 +182,7 @@ fun ConfirmDeleteLessonDialog(
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
-        Text(text = stringResource(R.string.cancel))
-      }
+      TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.cancel)) }
     },
   )
 }

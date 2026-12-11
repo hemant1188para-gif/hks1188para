@@ -44,13 +44,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.FoundationTracks
 import com.example.model.FoundationalSubjects
-import com.example.model.LessonEntity
 import com.example.model.Subject
+import com.example.ui.LessonItem
 import com.example.ui.components.CompletedPill
 import com.example.ui.components.FriendlyEmptyState
 import com.example.ui.components.LessonCountPill
-import com.example.ui.components.formatFileSize
 import com.example.ui.components.lessonTypeIcon
 import com.example.ui.components.lessonTypeLabel
 import com.example.ui.theme.CompletedGreen
@@ -60,13 +60,15 @@ import com.example.ui.theme.CompletedGreen
 fun SubjectLessonsScreen(
   trackId: String,
   subjectId: String,
-  lessons: List<LessonEntity>,
+  lessons: List<LessonItem>,
+  downloadedLessonIds: Set<String> = emptySet(),
+  isAdmin: Boolean,
   onBackClick: () -> Unit,
-  onLessonClick: (Long) -> Unit,
-  onToggleCompleted: (LessonEntity) -> Unit,
-  onAddLessonForSubject: (trackId: String, subjectId: String) -> Unit,
+  onLessonClick: (String) -> Unit,
+  onToggleCompleted: (LessonItem) -> Unit,
+  onPublishLessonForSubject: (trackId: String, subjectId: String) -> Unit,
 ) {
-  val track = com.example.model.FoundationTracks.byId(trackId)
+  val track = FoundationTracks.byId(trackId)
   val subject = FoundationalSubjects.byId(subjectId)
 
   Scaffold(
@@ -101,17 +103,19 @@ fun SubjectLessonsScreen(
           }
         },
         actions = {
-          FilledTonalButton(
-            onClick = { onAddLessonForSubject(track.id, subject.id) },
-            modifier = Modifier.padding(end = 8.dp).testTag("subject_add_lesson_button"),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.Add,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(text = stringResource(R.string.add_lesson_cta))
+          if (isAdmin) {
+            FilledTonalButton(
+              onClick = { onPublishLessonForSubject(track.id, subject.id) },
+              modifier = Modifier.padding(end = 8.dp).testTag("subject_add_lesson_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.width(4.dp))
+              Text(text = stringResource(R.string.publish_lesson_cta))
+            }
           }
         },
         colors =
@@ -136,19 +140,25 @@ fun SubjectLessonsScreen(
           item {
             FriendlyEmptyState(
               icon = subject.icon,
-              title = stringResource(R.string.empty_subject_title),
-              subtitle = stringResource(R.string.empty_subject_subtitle),
-              actionLabel = stringResource(R.string.add_lesson_cta),
-              onAction = { onAddLessonForSubject(track.id, subject.id) },
+              title = stringResource(R.string.empty_subject_student_title),
+              subtitle =
+                if (isAdmin) stringResource(R.string.empty_subject_admin_subtitle)
+                else stringResource(R.string.empty_subject_student_subtitle),
+              actionLabel = if (isAdmin) stringResource(R.string.publish_lesson_cta) else null,
+              onAction =
+                if (isAdmin) {
+                  { onPublishLessonForSubject(track.id, subject.id) }
+                } else null,
             )
           }
         } else {
-          items(lessons, key = { it.id }) { lesson ->
+          items(lessons, key = { it.lesson.id }) { item ->
             LessonItemCard(
-              lesson = lesson,
+              item = item,
+              isDownloaded = downloadedLessonIds.contains(item.lesson.id),
               subject = subject,
-              onClick = { onLessonClick(lesson.id) },
-              onToggleCompleted = { onToggleCompleted(lesson) },
+              onClick = { onLessonClick(item.lesson.id) },
+              onToggleCompleted = { onToggleCompleted(item) },
             )
           }
         }
@@ -160,7 +170,7 @@ fun SubjectLessonsScreen(
 }
 
 @Composable
-private fun SubjectHeaderCard(subject: Subject, lessons: List<LessonEntity>) {
+private fun SubjectHeaderCard(subject: Subject, lessons: List<LessonItem>) {
   val completed = lessons.count { it.isCompleted }
   Surface(
     shape = MaterialTheme.shapes.medium,
@@ -207,11 +217,13 @@ private fun SubjectHeaderCard(subject: Subject, lessons: List<LessonEntity>) {
 
 @Composable
 private fun LessonItemCard(
-  lesson: LessonEntity,
+  item: LessonItem,
+  isDownloaded: Boolean,
   subject: Subject,
   onClick: () -> Unit,
   onToggleCompleted: () -> Unit,
 ) {
+  val lesson = item.lesson
   Surface(
     onClick = onClick,
     modifier = Modifier.fillMaxWidth().testTag("lesson_card_${lesson.id}"),
@@ -220,7 +232,8 @@ private fun LessonItemCard(
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
+      modifier =
+        Modifier.fillMaxWidth().padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(
@@ -259,21 +272,13 @@ private fun LessonItemCard(
           )
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           LessonCountPill(text = lessonTypeLabel(lesson))
-          val sizeLabel = formatFileSize(lesson.fileSizeBytes)
-          if (lesson.fileName.isNotBlank()) {
-            val detail = if (sizeLabel.isNotBlank()) "${lesson.fileName} · $sizeLabel" else lesson.fileName
-            Text(
-              text = detail,
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f, fill = false),
+          if (isDownloaded) {
+            LessonCountPill(
+              text = stringResource(R.string.downloaded_offline_badge),
+              containerColor = com.example.ui.theme.CompletedContainer,
+              contentColor = CompletedGreen,
             )
           }
         }
@@ -285,12 +290,12 @@ private fun LessonItemCard(
       ) {
         Icon(
           imageVector =
-            if (lesson.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            if (item.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
           contentDescription =
-            if (lesson.isCompleted) stringResource(R.string.completed_label)
+            if (item.isCompleted) stringResource(R.string.completed_label)
             else stringResource(R.string.mark_completed),
           tint =
-            if (lesson.isCompleted) CompletedGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (item.isCompleted) CompletedGreen else MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
 

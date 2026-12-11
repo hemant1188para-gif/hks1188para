@@ -17,6 +17,8 @@ val WarmAmber = Color(0xFFD97706)
 val WarmAmberContainer = Color(0xFFFEF3C7)
 val DangerRed = Color(0xFFB91C1C)
 val DangerContainer = Color(0xFFFEE2E2)
+val YouTubeRed = Color(0xFFDC2626)
+val YouTubeContainer = Color(0xFFFEE2E2)
 
 // Dark theme tokens
 val NightCanvas = Color(0xFF0E1726)

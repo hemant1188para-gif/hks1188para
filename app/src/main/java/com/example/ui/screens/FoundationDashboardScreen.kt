@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.CourseTrack
 import com.example.model.FoundationTracks
-import com.example.model.LessonEntity
+import com.example.ui.LessonItem
 import com.example.ui.components.LessonCountPill
 import com.example.ui.theme.CompletedContainer
 import com.example.ui.theme.CompletedGreen
@@ -49,13 +49,15 @@ import com.example.ui.theme.CompletedGreen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoundationDashboardScreen(
-  lessons: List<LessonEntity>,
+  lessons: List<LessonItem>,
   onBackClick: () -> Unit,
   onTrackClick: (String) -> Unit,
 ) {
-  val trackCounts = remember(lessons) { lessons.groupingBy { it.trackId }.eachCount() }
+  val trackCounts = remember(lessons) { lessons.groupingBy { it.lesson.trackId }.eachCount() }
   val trackCompleted =
-    remember(lessons) { lessons.filter { it.isCompleted }.groupingBy { it.trackId }.eachCount() }
+    remember(lessons) {
+      lessons.filter { it.isCompleted }.groupingBy { it.lesson.trackId }.eachCount()
+    }
 
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,

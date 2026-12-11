@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.FoundationTracks
 import com.example.model.FoundationalSubjects
-import com.example.model.LessonEntity
 import com.example.model.Subject
+import com.example.ui.LessonItem
 import com.example.ui.components.LessonCountPill
 import com.example.ui.theme.CompletedContainer
 import com.example.ui.theme.CompletedGreen
@@ -51,16 +51,17 @@ import com.example.ui.theme.CompletedGreen
 @Composable
 fun TrackSubjectsScreen(
   trackId: String,
-  lessons: List<LessonEntity>,
+  lessons: List<LessonItem>,
   onBackClick: () -> Unit,
   onSubjectClick: (String) -> Unit,
 ) {
   val track = FoundationTracks.byId(trackId)
-  val trackLessons = remember(lessons, trackId) { lessons.filter { it.trackId == trackId } }
-  val subjectCounts = remember(trackLessons) { trackLessons.groupingBy { it.subjectId }.eachCount() }
+  val trackLessons = remember(lessons, trackId) { lessons.filter { it.lesson.trackId == trackId } }
+  val subjectCounts =
+    remember(trackLessons) { trackLessons.groupingBy { it.lesson.subjectId }.eachCount() }
   val completedCounts =
     remember(trackLessons) {
-      trackLessons.filter { it.isCompleted }.groupingBy { it.subjectId }.eachCount()
+      trackLessons.filter { it.isCompleted }.groupingBy { it.lesson.subjectId }.eachCount()
     }
 
   Scaffold(

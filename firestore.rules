@@ -1,0 +1,144 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email in ['hemant1188para@gmail.com', 'Hemant1188para@gmail.com']
+        ) ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    function isValidTrackId(trackId) {
+      return trackId in ['basic', 'ncert_11_12', 'advanced'];
+    }
+
+    function isValidSubjectId(subjectId) {
+      return subjectId in ['science', 'economics', 'polity', 'history', 'geography', 'english'];
+    }
+
+    function isValidContentType(contentType) {
+      return contentType in ['video', 'pdf', 'link', 'note'];
+    }
+
+    function isSafeHttpsUrl(url) {
+      return url is string &&
+             url.size() <= 2000 &&
+             (
+               url == '' ||
+               (
+                 url.matches('^https://[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}(:[0-9]{1,5})?(/[!-~]*)?$') &&
+                 !url.matches('.*\\s.*') &&
+                 !url.matches('^https://[^/]*@.*') &&
+                 !url.matches('^https://(localhost|127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.0\\.0\\.0).*')
+               )
+             );
+    }
+
+    function isValidLesson(data) {
+      return data.trackId is string && isValidTrackId(data.trackId) &&
+             data.subjectId is string && isValidSubjectId(data.subjectId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.title.matches('.*\\S.*') &&
+             data.description is string && data.description.size() <= 4000 &&
+             data.contentType is string && isValidContentType(data.contentType) &&
+             isSafeHttpsUrl(data.resourceUrl) &&
+             (data.contentType == 'note' || data.resourceUrl.size() > 0) &&
+             data.published is bool &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProgress(data) {
+      return data.completed is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(lessonId) &&
+                       isValidLesson(incoming()) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'trackId', 'subjectId', 'title', 'description',
+                         'contentType', 'resourceUrl', 'published', 'authorId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'trackId', 'subjectId', 'title', 'description',
+                         'contentType', 'resourceUrl', 'published', 'authorId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(lessonId) &&
+                       isValidLesson(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'trackId', 'subjectId', 'title', 'description',
+                         'contentType', 'resourceUrl', 'published', 'updatedAt'
+                       ]) &&
+                       isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(lessonId) && isAdmin();
+    }
+
+    match /users/{userId}/progress/{lessonId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(lessonId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(lessonId) &&
+                       isValidProgress(incoming()) &&
+                       incoming().keys().hasAll(['completed', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['completed', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(lessonId) &&
+                       isValidProgress(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(lessonId);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

@@ -1,8 +1,5 @@
 package com.example.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -25,11 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,7 +31,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,12 +52,13 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.FoundationTracks
 import com.example.model.FoundationalSubjects
-import com.example.model.LessonEntity
-import com.example.ui.ManagerFormState
+import com.example.model.Lesson
+import com.example.model.LessonContentType
+import com.example.ui.LessonItem
+import com.example.ui.PublishFormState
 import com.example.ui.components.ConfirmDeleteLessonDialog
 import com.example.ui.components.FriendlyEmptyState
 import com.example.ui.components.LessonCountPill
-import com.example.ui.components.formatFileSize
 import com.example.ui.components.lessonTypeIcon
 import com.example.ui.components.lessonTypeLabel
 import com.example.ui.theme.CompletedContainer
@@ -73,36 +67,31 @@ import com.example.ui.theme.CompletedGreen
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ManageContentScreen(
-  formState: ManagerFormState,
-  lessons: List<LessonEntity>,
+  formState: PublishFormState,
+  lessons: List<LessonItem>,
   onSelectTrack: (String) -> Unit,
   onSelectSubject: (String) -> Unit,
+  onSelectType: (LessonContentType) -> Unit,
   onTitleChange: (String) -> Unit,
+  onUrlChange: (String) -> Unit,
   onDescriptionChange: (String) -> Unit,
-  onAttachFile: (Uri?) -> Unit,
-  onRemoveAttachment: () -> Unit,
-  onSaveLesson: (emptyTitleError: String, savedMessage: String) -> Unit,
+  onPublishLesson: (emptyTitleError: String, invalidUrlError: String, savedMessage: String) -> Unit,
   onClearForm: () -> Unit,
-  onOpenLesson: (Long) -> Unit,
-  onDeleteLesson: (LessonEntity) -> Unit,
+  onOpenLesson: (String) -> Unit,
+  onDeleteLesson: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val filePickerLauncher =
-    rememberLauncherForActivityResult(
-      contract = ActivityResultContracts.OpenDocument(),
-      onResult = { uri -> onAttachFile(uri) },
-    )
-
-  var lessonPendingDelete by remember { mutableStateOf<LessonEntity?>(null) }
+  var lessonPendingDelete by remember { mutableStateOf<Lesson?>(null) }
 
   val emptyTitleError = stringResource(R.string.error_title_required)
+  val invalidUrlError = stringResource(R.string.error_url_required)
   val savedMessage = stringResource(R.string.lesson_saved_message)
 
   lessonPendingDelete?.let { target ->
     ConfirmDeleteLessonDialog(
       lessonTitle = target.title,
       onConfirm = {
-        onDeleteLesson(target)
+        onDeleteLesson(target.id)
         lessonPendingDelete = null
       },
       onDismiss = { lessonPendingDelete = null },
@@ -149,9 +138,8 @@ fun ManageContentScreen(
               verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               FoundationTracks.all.forEach { track ->
-                val selected = formState.selectedTrackId == track.id
                 FilterChip(
-                  selected = selected,
+                  selected = formState.selectedTrackId == track.id,
                   onClick = { onSelectTrack(track.id) },
                   label = { Text(text = track.title) },
                   leadingIcon = {
@@ -179,9 +167,8 @@ fun ManageContentScreen(
               verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               FoundationalSubjects.all.forEach { subject ->
-                val selected = formState.selectedSubjectId == subject.id
                 FilterChip(
-                  selected = selected,
+                  selected = formState.selectedSubjectId == subject.id,
                   onClick = { onSelectSubject(subject.id) },
                   label = { Text(text = subject.name) },
                   leadingIcon = {
@@ -192,6 +179,28 @@ fun ManageContentScreen(
                     )
                   },
                   modifier = Modifier.testTag("select_subject_${subject.id}"),
+                )
+              }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+              text = stringResource(R.string.field_type_label),
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              LessonContentType.entries.forEach { type ->
+                FilterChip(
+                  selected = formState.selectedType == type,
+                  onClick = { onSelectType(type) },
+                  label = { Text(text = type.label) },
+                  modifier = Modifier.testTag("select_type_${type.value}"),
                 )
               }
             }
@@ -212,6 +221,23 @@ fun ManageContentScreen(
               modifier = Modifier.fillMaxWidth().testTag("lesson_title_input"),
             )
 
+            if (formState.selectedType != LessonContentType.NOTE) {
+              Spacer(modifier = Modifier.height(14.dp))
+              Text(
+                text = stringResource(R.string.field_url_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Spacer(modifier = Modifier.height(6.dp))
+              OutlinedTextField(
+                value = formState.resourceUrl,
+                onValueChange = onUrlChange,
+                placeholder = { Text(stringResource(R.string.field_url_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("lesson_url_input"),
+              )
+            }
+
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
@@ -227,83 +253,6 @@ fun ManageContentScreen(
               minLines = 2,
               maxLines = 5,
               modifier = Modifier.fillMaxWidth().testTag("lesson_desc_input"),
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-              text = stringResource(R.string.field_file_label),
-              style = MaterialTheme.typography.labelLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            if (formState.attachedUri == null) {
-              OutlinedButton(
-                onClick = { filePickerLauncher.launch(arrayOf("*/*")) },
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth().testTag("attach_file_button"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.FolderOpen,
-                  contentDescription = null,
-                  modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(R.string.attach_file_button))
-              }
-            } else {
-              Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.fillMaxWidth(),
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.AttachFile,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                      text = formState.attachedMeta?.fileName ?: "Selected file",
-                      style = MaterialTheme.typography.labelLarge,
-                      color = MaterialTheme.colorScheme.onPrimaryContainer,
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                    val sizeText = formatFileSize(formState.attachedMeta?.sizeBytes ?: 0L)
-                    if (sizeText.isNotBlank()) {
-                      Text(
-                        text = sizeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                  }
-                  IconButton(
-                    onClick = onRemoveAttachment,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                  ) {
-                    Icon(
-                      imageVector = Icons.Rounded.Close,
-                      contentDescription = "Remove attached file",
-                    )
-                  }
-                }
-              }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-              text = stringResource(R.string.attach_file_helper),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             AnimatedVisibility(visible = formState.feedbackMessage != null) {
@@ -344,7 +293,7 @@ fun ManageContentScreen(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Button(
-                onClick = { onSaveLesson(emptyTitleError, savedMessage) },
+                onClick = { onPublishLesson(emptyTitleError, invalidUrlError, savedMessage) },
                 enabled = !formState.isSaving,
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.weight(1f).testTag("save_lesson_button"),
@@ -358,7 +307,7 @@ fun ManageContentScreen(
                   Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                  text = stringResource(R.string.save_lesson_button),
+                  text = stringResource(R.string.publish_button),
                   fontWeight = FontWeight.SemiBold,
                 )
               }
@@ -394,11 +343,12 @@ fun ManageContentScreen(
           FriendlyEmptyState(
             icon = Icons.Rounded.LibraryAdd,
             title = stringResource(R.string.existing_lessons_empty),
-            subtitle = stringResource(R.string.attach_file_helper),
+            subtitle = stringResource(R.string.content_manager_subtitle),
           )
         }
       } else {
-        items(lessons, key = { it.id }) { lesson ->
+        items(lessons, key = { it.lesson.id }) { item ->
+          val lesson = item.lesson
           val track = FoundationTracks.byId(lesson.trackId)
           val subject = FoundationalSubjects.byId(lesson.subjectId)
           Surface(
@@ -408,7 +358,9 @@ fun ManageContentScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
           ) {
             Row(
-              modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Box(
