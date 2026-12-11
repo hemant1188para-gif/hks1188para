@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left open book page -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52,37 C46,34 37,33 30,35 C28.5,35.4 27.5,36.8 27.5,38.4 L27.5,69.5 C27.5,71.4 29.2,72.8 31,72.4 C37.5,70.9 45.8,71.6 52,74.5 Z" />
+    <!-- Right open book page -->
+    <path
+        android:fillColor="#E3EEF9"
+        android:pathData="M56,37 C62,34 71,33 78,35 C79.5,35.4 80.5,36.8 80.5,38.4 L80.5,69.5 C80.5,71.4 78.8,72.8 77,72.4 C70.5,70.9 62.2,71.6 56,74.5 Z" />
+    <!-- Warm amber bookmark ribbon -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M62,34.2 L69,34.2 L69,56 L65.5,52.5 L62,56 Z" />
+</vector>

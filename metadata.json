@@ -1,0 +1,6 @@
+{
+  "name": "Easy Way",
+  "description": "A simple, structured learning platform for building strong foundations for competitive examinations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

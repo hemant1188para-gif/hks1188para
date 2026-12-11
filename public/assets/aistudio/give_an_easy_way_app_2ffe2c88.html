@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#17365d">
+<title>Give an Easy Way | Learning Platform</title>
+<style>
+:root{--navy:#17365d;--blue:#2864a5;--pale:#eef4fb;--ink:#182536;--muted:#66758a;--line:#dce4ee;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:var(--navy);color:white;padding:15px max(20px,calc((100% - 1100px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:800;letter-spacing:.04em;font-size:18px}.brand small{display:block;font-size:11px;font-weight:400;letter-spacing:.02em;color:#d7e5f5}
+button,.button{border:0;border-radius:10px;padding:11px 16px;background:var(--blue);color:white;font-weight:650;cursor:pointer;font-size:14px}
+button.secondary{background:#e8eef6;color:var(--navy)}button.danger{background:#a83232}
+button:focus,input:focus,textarea:focus{outline:3px solid #9bc5f4;outline-offset:2px}
+main{max-width:1050px;margin:0 auto;padding:28px 20px 60px}
+.hero{background:linear-gradient(135deg,#17365d,#2864a5);color:white;border-radius:22px;padding:42px 28px;margin-bottom:26px}
+.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:0 0 12px}.hero p{color:#e1ebf7;max-width:620px;margin:0 0 22px}
+.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:750;color:#bcd5f0}
+h2{font-size:25px;margin:0 0 7px}h3{margin:0 0 6px}.muted{color:var(--muted)}.small{font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:18px}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;text-align:left;box-shadow:0 3px 12px #152b4508}
+.card.clickable{cursor:pointer;transition:transform .15s,border-color .15s}.card.clickable:hover{transform:translateY(-2px);border-color:#91b5df}
+.icon{width:42px;height:42px;border-radius:12px;background:var(--pale);display:grid;place-items:center;font-size:22px;margin-bottom:12px}
+.card p{margin:4px 0 14px;color:var(--muted);font-size:14px}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.breadcrumb{color:var(--muted);font-size:14px;margin-bottom:15px}.breadcrumb button{background:none;color:var(--blue);padding:0}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}
+.lesson{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid var(--line)}.lesson:last-child{border-bottom:0}
+.lesson-title{font-weight:700}.tag{display:inline-block;background:#edf3fa;color:#315a86;border-radius:20px;padding:3px 9px;font-size:11px;font-weight:700}
+input,textarea{width:100%;padding:11px 12px;border:1px solid #cbd6e3;border-radius:9px;font:inherit;background:white;color:var(--ink)}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+.formrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+#player video{width:100%;max-height:460px;background:#101820;border-radius:12px}#player iframe{width:100%;height:420px;border:0;border-radius:12px}
+.filelink{display:inline-block;margin-top:8px;color:var(--blue);font-weight:650}
+.empty{padding:24px;text-align:center;color:var(--muted);background:#f8fafd;border:1px dashed #cbd6e3;border-radius:12px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+.hidden{display:none!important}
+@media(max-width:600px){header{padding:13px 16px}.hero{padding:30px 21px}.formrow{grid-template-columns:1fr}.topline{align-items:flex-start;flex-direction:column}.lesson{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">GIVE AN EASY WAY<small>Learn better. Understand deeper.</small></div>
+  <div style="display:flex;gap:8px"><button class="secondary" id="adminBtn">Manage content</button><button class="secondary" id="homeBtn">Home</button></div>
+</header>
+<main>
+  <section id="homePage">
+    <div class="hero">
+      <div class="eyebrow">Your learning journey starts here</div>
+      <h1>Give an Easy Way</h1>
+      <p>A simple, structured learning platform for building strong foundations for competitive examinations.</p>
+      <button id="openLibrary">Explore Course Library&nbsp; →</button>
+    </div>
+    <div class="topline"><div><h2>Course Library</h2><div class="muted">Choose a course and learn at your own pace.</div></div></div>
+    <div class="grid">
+      <article class="card clickable" id="foundationalCard">
+        <div class="icon">📚</div><h3>Foundational Course</h3>
+        <p>Build your understanding of the essential subjects, step by step.</p>
+        <span class="tag">6 subjects</span>
+      </article>
+    </div>
+  </section>
+
+  <section id="subjectsPage" class="hidden">
+    <div class="breadcrumb"><button data-page="home">Home</button> / Course Library</div>
+    <div class="topline"><div><h2>Foundational Course</h2><div class="muted">Select a subject to explore its lessons.</div></div></div>
+    <div class="grid" id="subjectGrid"></div>
+  </section>
+
+  <section id="lessonsPage" class="hidden">
+    <div class="breadcrumb"><button data-page="home">Home</button> / <button data-page="subjects">Foundational Course</button> / <span id="subjectCrumb"></span></div>
+    <div class="topline"><div><h2 id="subjectHeading"></h2><div class="muted">Videos, notes, PDFs and other study material.</div></div></div>
+    <div id="lessonList" class="panel"></div>
+  </section>
+
+  <section id="lessonPage" class="hidden">
+    <div class="breadcrumb"><button data-page="home">Home</button> / <button data-page="subjects">Foundational Course</button> / <button id="backSubject"></button> / Lesson</div>
+    <h2 id="lessonHeading"></h2>
+    <p id="lessonDescription" class="muted"></p>
+    <div class="panel" id="player"></div>
+  </section>
+
+  <section id="adminPage" class="hidden">
+    <div class="breadcrumb"><button data-page="home">Home</button> / Content Manager</div>
+    <h2>Content Manager</h2>
+    <p class="muted">Add a lesson and attach a video or study file from your device.</p>
+    <div class="panel">
+      <div class="formrow">
+        <div><label for="subjectSelect">Subject</label><select id="subjectSelect"></select></div>
+        <div><label for="lessonTitle">Lesson title</label><input id="lessonTitle" placeholder="e.g. Introduction to Motion"></div>
+      </div>
+      <label for="lessonDesc">Short description</label><textarea id="lessonDesc" rows="2" placeholder="What will students learn?"></textarea>
+      <label for="mediaFile">Upload video or study material</label><input id="mediaFile" type="file" accept="video/*,.pdf,.ppt,.pptx,.doc,.docx,.txt">
+      <div class="small muted">Video files and PDFs are supported for local preview. Other file types can be attached but may need a compatible app to open.</div>
+      <div class="actions"><button id="saveLesson">Add lesson</button><button class="secondary" id="clearForm">Clear</button></div>
+      <p id="adminMessage" class="small muted" aria-live="polite"></p>
+    </div>
+    <div class="panel">
+      <h3>Manage existing lessons</h3>
+      <div id="manageList"></div>
+    </div>
+  </section>
+</main>
+<footer>Give an Easy Way · Foundational Course</footer>
+
+<script>
+const subjects = [
+  {id:"science",name:"General Science",icon:"🔬",desc:"Physics, chemistry and biology foundations."},
+  {id:"economics",name:"Economics",icon:"📈",desc:"Understand basic economic concepts."},
+  {id:"polity",name:"Polity",icon:"🏛️",desc:"Constitution, governance and institutions."},
+  {id:"history",name:"History",icon:"📜",desc:"Explore the past and its significance."},
+  {id:"geography",name:"Geography",icon:"🌍",desc:"Understand the Earth, people and places."},
+  {id:"english",name:"English",icon:"🔤",desc:"Grammar, vocabulary and comprehension."}
+];
+const STORE_KEY = "geaw_lessons_v1";
+let lessons = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+let currentSubject = "science";
+let currentLesson = null;
+let activeObjectUrl = null;
+
+const $ = id => document.getElementById(id);
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(lessons)); }
+function show(page){
+  ["homePage","subjectsPage","lessonsPage","lessonPage","adminPage"].forEach(id=>$(id).classList.add("hidden"));
+  $(page+"Page").classList.remove("hidden");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function subjectById(id){return subjects.find(s=>s.id===id);}
+function renderSubjects(){
+  $("subjectGrid").innerHTML = subjects.map(s=>`
+    <article class="card clickable" data-subject="${s.id}">
+      <div class="icon">${s.icon}</div><h3>${s.name}</h3><p>${s.desc}</p>
+      <span class="tag">${lessons.filter(l=>l.subject===s.id).length} lessons</span>
+    </article>`).join("");
+  document.querySelectorAll("[data-subject]").forEach(el=>el.addEventListener("click",()=>openSubject(el.dataset.subject)));
+}
+function openSubject(id){
+  currentSubject=id; const s=subjectById(id);
+  $("subjectHeading").textContent=s.name; $("subjectCrumb").textContent=s.name;
+  const items=lessons.filter(l=>l.subject===id);
+  $("lessonList").innerHTML=items.length ? items.map(l=>`
+    <div class="lesson"><div><div class="lesson-title">${escapeHtml(l.title)}</div>
+    <div class="small muted">${escapeHtml(l.description||"")} ${l.fileName?` · ${escapeHtml(l.fileName)}`:""}</div></div>
+    <button data-lesson="${l.id}">Open lesson</button></div>`).join("") : `<div class="empty">No lessons have been uploaded here yet.</div>`;
+  document.querySelectorAll("[data-lesson]").forEach(b=>b.addEventListener("click",()=>openLesson(b.dataset.lesson)));
+  show("lessons");
+}
+function openLesson(id){
+  currentLesson=lessons.find(l=>l.id===id); if(!currentLesson)return;
+  $("lessonHeading").textContent=currentLesson.title;
+  $("lessonDescription").textContent=currentLesson.description||"";
+  const p=$("player"); p.innerHTML="";
+  if(activeObjectUrl){URL.revokeObjectURL(activeObjectUrl);activeObjectUrl=null;}
+  if(currentLesson.fileData){
+    const blob=base64ToBlob(currentLesson.fileData,currentLesson.fileType);
+    activeObjectUrl=URL.createObjectURL(blob);
+    if(currentLesson.fileType.startsWith("video/")){
+      const v=document.createElement("video");v.controls=true;v.src=activeObjectUrl;p.appendChild(v);
+    }else if(currentLesson.fileType==="application/pdf"){
+      const frame=document.createElement("iframe");frame.src=activeObjectUrl;p.appendChild(frame);
+    }else{
+      const a=document.createElement("a");a.href=activeObjectUrl;a.download=currentLesson.fileName;a.textContent="Open or download "+currentLesson.fileName;a.className="filelink";p.appendChild(a);
+    }
+  }else{
+    p.innerHTML='<div class="empty">No video or document is attached to this lesson yet.</div>';
+  }
+  show("lesson");
+}
+function base64ToBlob(data,type){const bytes=atob(data.split(",")[1]);const arr=new Uint8Array(bytes.length);for(let i=0;i<bytes.length;i++)arr[i]=bytes.charCodeAt(i);return new Blob([arr],{type});}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function renderAdmin(){
+  $("subjectSelect").innerHTML=subjects.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
+  $("manageList").innerHTML=lessons.length?lessons.map(l=>`<div class="lesson"><div><b>${escapeHtml(l.title)}</b><div class="small muted">${subjectById(l.subject).name}</div></div><button class="danger" data-delete="${l.id}">Delete</button></div>`).join(""):'<div class="empty">No lessons added yet.</div>';
+  document.querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>{lessons=lessons.filter(l=>l.id!==b.dataset.delete);save();renderAdmin();renderSubjects();}));
+}
+$("openLibrary").onclick=()=>{renderSubjects();show("subjects");};
+$("foundationalCard").onclick=()=>{renderSubjects();show("subjects");};
+$("homeBtn").onclick=()=>show("home");
+$("adminBtn").onclick=()=>{renderAdmin();show("admin");};
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.page==="home")show("home");else{renderSubjects();show("subjects");}}));
+$("backSubject").onclick=()=>openSubject(currentSubject);
+$("saveLesson").onclick=()=>{
+  const title=$("lessonTitle").value.trim(),file=$("mediaFile").files[0];
+  if(!title){$("adminMessage").textContent="Please enter a lesson title.";return;}
+  const record={id:crypto.randomUUID(),subject:$("subjectSelect").value,title,description:$("lessonDesc").value.trim(),fileName:file?file.name:"",fileType:file?file.type:"",fileData:null};
+  const finish=()=>{lessons.push(record);try{save();$("adminMessage").textContent="Lesson added.";renderAdmin();renderSubjects();$("lessonTitle").value="";$("lessonDesc").value="";$("mediaFile").value="";}catch(e){lessons.pop();$("adminMessage").textContent="Storage limit reached. Use cloud storage for larger files.";}}
+  if(file){
+    if(file.size>8*1024*1024){$("adminMessage").textContent="This demo limits each upload to 8 MB. A real app should store media in cloud storage.";return;}
+    const reader=new FileReader();reader.onload=()=>{record.fileData=reader.result;finish();};reader.onerror=()=>{$("adminMessage").textContent="Could not read that file.";};reader.readAsDataURL(file);
+  }else finish();
+};
+$("clearForm").onclick=()=>{$("lessonTitle").value="";$("lessonDesc").value="";$("mediaFile").value="";$("adminMessage").textContent="";};
+/* IMPORTANT: This prototype has no secure administrator login. Add authentication before publishing. */
+</script>
+</body>
+</html>
